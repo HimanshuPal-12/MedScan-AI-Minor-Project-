@@ -1,0 +1,27 @@
+% ===== SECTION 2: RELATED WORK =====
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Uncertainty Quantification in Deep Learning}
+
+Predictive uncertainty in DL is generally decomposed into two components~\cite{hullermeier2021aleatoric}: \textbf{epistemic uncertainty}, arising from limited model knowledge and reducible with more data, and \textbf{aleatoric uncertainty}, intrinsic to the data and irreducible. Several frameworks exist for UQ:
+
+\textbf{Bayesian Neural Networks (BNNs)}~\cite{blundell2015weight} replace point-weight estimates with distributions, providing a principled Bayesian framework. However, their computational cost and implementation complexity limit practical adoption.
+
+\textbf{Monte Carlo Dropout}~\cite{gal2016dropout} demonstrated that a network trained with dropout approximates Bayesian inference. By keeping dropout active during inference and performing $T$ stochastic forward passes, a predictive distribution is obtained from which uncertainty metrics (variance, entropy) can be extracted. MC Dropout represents 38\% of UQ implementations in medical imaging~\cite{lambert2024trustworthy}.
+
+\textbf{Deep Ensembles}~\cite{lakshminarayanan2017simple} train multiple networks with different random initializations, using prediction disagreement as uncertainty. While effective, they multiply training and inference costs by the ensemble size.
+
+\textbf{Evidential Deep Learning}~\cite{sensoy2018evidential} places Dirichlet distributions over class probabilities, enabling single-pass uncertainty estimation without sampling.
+
+\subsection{Selective Prediction}
+
+Selective prediction (also called prediction with abstention) allows a classifier to abstain from making predictions when uncertain~\cite{geifman2017selective}. The key trade-off is between \textit{coverage} (fraction of samples receiving predictions) and \textit{selective accuracy} (accuracy on accepted samples). In medical contexts, Leibig et al.~\cite{leibig2017leveraging} demonstrated MC Dropout-based referral for diabetic retinopathy, achieving near-perfect accuracy by deferring uncertain cases. Similarly, Nair et al.~\cite{nair2020exploring} applied uncertainty-based filtering for multiple sclerosis lesion segmentation.
+
+\subsection{Visual Explainability}
+
+Grad-CAM~\cite{selvaraju2017grad} generates class-discriminative localization maps by computing the gradient of the target class score with respect to the feature maps of the last convolutional layer. For medical imaging, this provides clinically meaningful visualizations showing which anatomical regions influenced the prediction. Studies have combined Grad-CAM with uncertainty estimation to provide both confidence scores and spatial explanations~\cite{wickstrom2020uncertainty}.
+
+\subsection{DenseNet for Medical Imaging}
+
+DenseNet~\cite{huang2017densely} connects each layer to every subsequent layer via dense connections, promoting feature reuse and gradient flow. DenseNet121, with its 121-layer architecture and approximately 8M parameters, has become a standard backbone for medical image classification, notably in CheXpert~\cite{irvin2019chexpert} and other large-scale medical imaging benchmarks.

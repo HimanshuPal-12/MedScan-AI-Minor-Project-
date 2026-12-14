@@ -1,0 +1,84 @@
+% ===== SECTION 6: DISCUSSION =====
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Effectiveness of MC Dropout for Medical Imaging}
+
+Our results demonstrate that MC Dropout provides clinically meaningful uncertainty estimates across diverse medical imaging modalities. The key finding is that \textbf{uncertainty correlates strongly with prediction errors}: samples where the model is uncertain are disproportionately likely to be incorrect. This is evidenced by the steep coverage-accuracy curves (Fig.~\ref{fig:coverage_accuracy}), where removing the most uncertain 10--30\% of samples eliminates most errors.
+
+For BT, 100\% accuracy at 90\% coverage means that \textit{only} 10\% of brain MRI scans would require expert review, while the remaining 90\% receive a perfect automated diagnosis. This is a compelling clinical proposition, as it could reduce radiologist workload by an order of magnitude.
+
+\subsection{Why $T{=}20$ Forward Passes}
+
+Following Orlando et al.~\cite{orlando2019u2}, who found no improvement beyond 20 MC samples for retinal layer segmentation, we use $T{=}20$ passes as a balance between uncertainty estimation quality and inference speed. On our hardware (RTX 4050), 20 passes complete in approximately 2--3 seconds per image, which is acceptable for clinical use.
+
+\subsection{The Challenge of Chest X-Ray Classification}
+
+CX achieves the lowest baseline accuracy (82.50\%) and shows the slowest improvement under selective prediction. This reflects two known challenges:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Label noise:} CheXpert uses automated NLP-based labeling from radiology reports, introducing systematic label errors.
+    \item \textbf{Visual ambiguity:} Normal and abnormal X-rays can appear visually similar, with subtle findings that even radiologists may disagree on.
+\end{enumerate}
+
+Despite these challenges, our selective prediction framework reaches 94.17\% accuracy at 10\% coverage, demonstrating that MC Dropout can identify the most reliably diagnosable cases.
+
+\subsection{Image-Type Validation as a Safety Layer}
+
+The GradientBoosting-based image-type classifier serves as a critical safety mechanism. Without it, submitting a chest X-ray to the brain tumor model would produce a confident but meaningless prediction. Our classifier uses 24 features that capture modality-specific signatures:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{MRI vs.\ X-Ray:} MRIs have bright centers with dark corners (high center-border ratio), while X-rays have high edge density from rib structures and stronger horizontal Sobel responses.
+    \item \textbf{Fundus vs.\ Histopath:} Both are colorful, but fundus images have red/orange dominant hues (hue $< 60$), while histopathology slides have pink/purple hues (hue $\geq 60$) from chemical staining.
+\end{itemize}
+
+\subsection{Grad-CAM for Clinical Trust}
+
+Grad-CAM heatmaps provide spatial explanations that align with clinical expectations: tumor regions in MRIs, lung fields in X-rays, hemorrhages in fundus images, and cellular clusters in histopathology. This visual feedback is critical for clinician acceptance, as it allows verification that the model is ``looking at the right things'' rather than relying on spurious correlations~\cite{wickstrom2020uncertainty}.
+
+% ===== GRAD-CAM PIPELINE DIAGRAM =====
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm,
+    block/.style={rectangle, draw=teal, fill=teal!8, rounded corners=2pt, minimum height=0.6cm, minimum width=1.5cm, align=center, font=\tiny\bfseries, line width=0.5pt},
+    arrow/.style={-{Stealth[length=1.5mm]}, semithick, teal},
+]
+\node[block] (input) {Input\\Image};
+\node[block, right=0.4cm of input] (dense) {DenseNet121\\Features};
+\node[block, right=0.4cm of dense] (db4) {denseblock4\\$A^k$};
+\node[block, below=0.5cm of db4] (grad) {Backprop\\$\frac{\partial y^c}{\partial A^k}$};
+\node[block, left=0.4cm of grad] (gap) {Global Avg\\Pool $\alpha_k^c$};
+\node[block, left=0.4cm of gap] (relu) {ReLU\\$L^c = \text{ReLU}(\sum \alpha_k^c A^k)$};
+\node[block, below=0.5cm of relu, draw=darkgreen, fill=darkgreen!10] (overlay) {Heatmap\\Overlay};
+
+\draw[arrow] (input) -- (dense);
+\draw[arrow] (dense) -- (db4);
+\draw[arrow] (db4) -- (grad);
+\draw[arrow] (grad) -- (gap);
+\draw[arrow] (gap) -- (relu);
+\draw[arrow] (relu) -- (overlay);
+\draw[arrow, dashed] (input.south) |- (overlay.east);
+\end{tikzpicture}
+\caption{Grad-CAM pipeline. Gradients of the target class score flow back to the last dense block. Global average pooling produces importance weights $\alpha_k^c$, which are combined with activations $A^k$ and passed through ReLU to produce the class-discriminative heatmap.}
+\label{fig:gradcam_pipeline}
+\end{figure}
+
+\subsection{Limitations}
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Inference latency:} $T{=}20$ forward passes increase inference time by $20\times$ compared to a single pass. For real-time applications, techniques such as single-pass uncertainty (Evidential DL) could be explored.
+    \item \textbf{Threshold sensitivity:} The selective prediction threshold $\tau$ is disease-specific and set empirically. Conformal prediction~\cite{angelopoulos2021gentle} could provide statistical coverage guarantees.
+    \item \textbf{Limited datasets:} Some datasets (DR: 3,662 images) are relatively small. Performance on larger, multi-center datasets may differ.
+    \item \textbf{No aleatoric decomposition:} Our current framework estimates total predictive uncertainty without decomposing it into epistemic and aleatoric components.
+\end{enumerate}
+
+\subsection{Future Directions}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Conformal Prediction:} Replace empirical thresholds with statistically guaranteed prediction sets.
+    \item \textbf{Evidential Deep Learning:} Explore single-pass Dirichlet-based uncertainty for faster inference.
+    \item \textbf{Active Learning:} Use uncertainty to select the most informative samples for annotation, reducing labeling costs.
+    \item \textbf{Multi-center Validation:} Evaluate robustness under domain shift across different hospitals and imaging equipment.
+    \item \textbf{ONNX/TorchScript Export:} Optimize models for production deployment.
+\end{itemize}

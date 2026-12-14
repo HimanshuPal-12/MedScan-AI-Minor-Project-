@@ -1,0 +1,150 @@
+% ===== SECTION 5: RESULTS =====
+\section{Results}
+\label{sec:results}
+
+\subsection{Classification Performance}
+
+Table~\ref{tab:classification_results} presents the baseline classification results across all four diseases before applying selective prediction.
+
+\begin{table}[t]
+\centering
+\caption{Classification performance across four diagnostic tasks.}
+\label{tab:classification_results}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Disease} & \textbf{Classes} & \textbf{Val Acc} & \textbf{Test Acc} \\
+\midrule
+Brain Tumor (BT) & 4 & 99.65\% & 99.47\% \\
+Chest X-Ray (CX) & 2 & 83.82\% & 82.50\% \\
+Diabetic Ret.\ (DR) & 2 & 98.91\% & 98.00\% \\
+Breast Cancer (BC) & 2 & 89.77\% & 88.20\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+BT achieves the highest accuracy at 99.47\%, benefiting from the distinctive MRI features of different tumor types. DR achieves 98.00\%, demonstrating effective binary screening from fundus images. CX and BC show lower baseline accuracies (82.50\% and 88.20\%), reflecting the inherent difficulty of these datasets (CheXpert's noisy labels and histopathology's subtle cellular patterns).
+
+\subsection{Selective Prediction Results}
+
+Table~\ref{tab:selective_results} presents the selective accuracy at various coverage levels. The key clinical finding is that uncertainty-based filtering substantially improves diagnostic reliability.
+
+\begin{table}[t]
+\centering
+\caption{Selective accuracy (\%) at different coverage levels.}
+\label{tab:selective_results}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Coverage} & \textbf{BT} & \textbf{CX} & \textbf{DR} & \textbf{BC} \\
+\midrule
+10\% & -- & 94.17 & -- & \textbf{100.00} \\
+20\% & -- & 93.96 & -- & 99.67 \\
+50\% & -- & 92.25 & -- & 97.80 \\
+70\% & \textbf{100.00} & 90.36 & \textbf{100.00} & -- \\
+73.37\% & -- & -- & -- & 95.18 \\
+80\% & \textbf{100.00} & 88.54 & \textbf{100.00} & 93.67 \\
+90\% & \textbf{100.00} & -- & 99.80 & 91.19 \\
+97.41\% & 99.84 & -- & -- & -- \\
+100\% & 99.47 & 82.50 & 98.00 & 88.20 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Key observations from the selective prediction analysis:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{BT:} Maintains 100\% accuracy up to 90\% coverage, indicating that MC Dropout uncertainty effectively separates the small fraction of genuinely ambiguous cases.
+    \item \textbf{DR:} Achieves 100\% at 70\% coverage and 99.80\% at 90\%, demonstrating strong uncertainty calibration for fundus image analysis.
+    \item \textbf{BC:} Reaches 100\% at 10\% coverage and crosses the 95\% clinical target at 73.37\% coverage, referring only 26.63\% of samples.
+    \item \textbf{CX:} The most challenging task. Even at 10\% coverage, accuracy is 94.17\%, just below the 95\% target. This reflects the inherent noise in CheXpert labels.
+\end{itemize}
+
+\subsection{Class-wise Performance}
+
+Table~\ref{tab:classwise} shows the per-class test accuracies.
+
+\begin{table}[t]
+\centering
+\caption{Class-wise test accuracy for each disease model.}
+\label{tab:classwise}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcc}
+\toprule
+\textbf{Disease} & \textbf{Class} & \textbf{Accuracy} & \textbf{Correct/Total} \\
+\midrule
+\multirow{4}{*}{BT} & Glioma & 99.38\% & 300/302 \\
+ & Meningioma & 99.03\% & 306/309 \\
+ & No Tumor & 100.00\% & 405/405 \\
+ & Pituitary & 99.66\% & 294/295 \\
+\midrule
+\multirow{2}{*}{CX} & Normal & 83.67\% & 1004/1200 \\
+ & Abnormal & 81.33\% & 976/1200 \\
+\midrule
+\multirow{2}{*}{DR} & No DR & 98.00\% & -- \\
+ & DR Present & 98.00\% & -- \\
+\midrule
+\multirow{2}{*}{BC} & Non-IDC & 86.67\% & 1300/1500 \\
+ & IDC & 89.73\% & 1346/1500 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Image-Type Validation Results}
+
+The trained GradientBoosting classifier achieves near-perfect cross-modality detection, as shown in Table~\ref{tab:image_validation}.
+
+\begin{table}[t]
+\centering
+\caption{Image-type classifier performance on 7,261 test images.}
+\label{tab:image_validation}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Modality} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
+\midrule
+Brain MRI (BT) & 1.00 & 0.99 & 1.00 \\
+Chest X-Ray (CX) & 1.00 & 1.00 & 1.00 \\
+Fundus (DR) & 1.00 & 1.00 & 1.00 \\
+Histopath (BC) & 1.00 & 1.00 & 1.00 \\
+\midrule
+\textbf{Overall} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===== IMAGE VALIDATION DIAGRAM =====
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.4cm and 0.6cm,
+    feat/.style={rectangle, draw=teal, fill=teal!8, rounded corners=2pt, minimum height=0.55cm, minimum width=1.8cm, align=center, font=\tiny\bfseries, line width=0.5pt},
+    cat/.style={rectangle, draw=darkgreen, fill=darkgreen!10, rounded corners=2pt, minimum height=0.55cm, minimum width=1.2cm, align=center, font=\tiny\bfseries, line width=0.5pt},
+    arrow/.style={-{Stealth[length=1.5mm]}, semithick, teal},
+]
+\node[feat] (img) {Input Image\\$224\times224$};
+\node[feat, below=0.5cm of img] (hsv) {HSV Color\\Features};
+\node[feat, left=0.3cm of hsv] (edge) {Edge\\Features};
+\node[feat, right=0.3cm of hsv] (spatial) {Spatial\\Features};
+\node[feat, below=0.6cm of hsv] (vec) {24-dim Feature\\Vector};
+\node[feat, below=0.5cm of vec, draw=cxcolor, fill=cxcolor!8] (gb) {GradientBoosting\\Classifier};
+\node[cat, below left=0.5cm and 0.3cm of gb] (bt) {BT};
+\node[cat, below left=0.5cm and -0.4cm of gb] (cx) {CX};
+\node[cat, below right=0.5cm and -0.4cm of gb] (dr) {DR};
+\node[cat, below right=0.5cm and 0.3cm of gb] (bc) {BC};
+
+\draw[arrow] (img) -- (hsv);
+\draw[arrow] (img.west) -| (edge.north);
+\draw[arrow] (img.east) -| (spatial.north);
+\draw[arrow] (hsv) -- (vec);
+\draw[arrow] (edge.south) |- (vec.west);
+\draw[arrow] (spatial.south) |- (vec.east);
+\draw[arrow] (vec) -- (gb);
+\draw[arrow] (gb) -- (bt);
+\draw[arrow] (gb) -- (cx);
+\draw[arrow] (gb) -- (dr);
+\draw[arrow] (gb) -- (bc);
+\end{tikzpicture}
+\caption{Image-type validation pipeline. The input image is analyzed for HSV color statistics, edge patterns, and spatial brightness features. A 24-dimensional feature vector is classified by a trained GradientBoosting model into one of four medical imaging modalities.}
+\label{fig:image_validation}
+\end{figure}

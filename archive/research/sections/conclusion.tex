@@ -1,0 +1,21 @@
+% ===== SECTION 7: CONCLUSION =====
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented \textbf{MedScan AI}, a unified uncertainty-aware medical image diagnostic system spanning four clinical domains: Brain Tumor MRI classification (4-class, 99.47\% test accuracy), Chest X-Ray screening (binary, 82.50\%), Diabetic Retinopathy detection (binary, 98.00\%), and Breast Cancer histopathology classification (binary, 88.20\%).
+
+Our key contributions are summarized as follows:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{MC Dropout selective prediction} dramatically improves clinical safety. By deferring uncertain predictions to human experts, we achieve up to 100\% selective accuracy (BT at 90\% coverage, DR at 70\% coverage, BC at 10\% coverage), ensuring that accepted automated diagnoses are highly reliable.
+    
+    \item \textbf{Image-type validation} using a trained GradientBoosting classifier with 24 structural and color features achieves ${\sim}$100\% cross-modality detection accuracy across 7,261 test images, preventing dangerous misuse of disease-specific models.
+    
+    \item \textbf{Grad-CAM visual explanations} provide clinician-interpretable heatmaps that align with known diagnostic patterns, addressing the ``black-box'' barrier to clinical AI adoption.
+    
+    \item The complete system is deployed as an interactive \textbf{Streamlit web application} with automated PDF diagnostic report generation, demonstrating a viable path from research to clinical tool.
+\end{enumerate}
+
+The selective prediction paradigm implemented in this work embodies a fundamental principle for clinical AI: \textit{it is better to say ``I don't know'' than to be confidently wrong}. By quantifying and acting on uncertainty, our system achieves a safety profile that is compatible with clinical deployment, where the cost of a false diagnosis far exceeds the cost of requesting expert review.
+
+Future work will focus on replacing empirical uncertainty thresholds with statistically guaranteed conformal prediction sets, exploring single-pass uncertainty methods (Evidential Deep Learning) for faster inference, and validating the system across multi-center datasets to assess robustness under domain shift.

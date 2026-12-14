@@ -1,0 +1,176 @@
+% ===== SECTION 3: METHODOLOGY =====
+\section{Methodology}
+\label{sec:methodology}
+
+The MedScan AI system consists of five interconnected modules: (1) Image-Type Validation, (2) DenseNet121 Backbone, (3) MC Dropout Uncertainty Estimation, (4) Selective Prediction, and (5) Grad-CAM Visual Explanation. The overall architecture is illustrated in Fig.~\ref{fig:system_arch}.
+
+% ===== SYSTEM ARCHITECTURE DIAGRAM =====
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=1.2cm and 1.5cm,
+    block/.style={rectangle, draw=teal, fill=teal!8, rounded corners=4pt, minimum height=1cm, minimum width=2.2cm, text width=2cm, align=center, font=\small\bfseries, line width=0.8pt},
+    decision/.style={diamond, draw=drcolor, fill=drcolor!8, minimum width=1.8cm, minimum height=1.2cm, align=center, font=\small\bfseries, inner sep=1pt, line width=0.8pt},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, teal},
+    redarrow/.style={-{Stealth[length=2.5mm]}, thick, drcolor},
+    greenarrow/.style={-{Stealth[length=2.5mm]}, thick, darkgreen},
+]
+% Nodes
+\node[block] (input) {Medical\\Image};
+\node[block, right=of input] (valid) {Image-Type\\Validator};
+\node[decision, right=of valid] (check) {Match?};
+\node[block, right=1.5cm of check] (preprocess) {Preprocess\\224$\times$224};
+\node[block, right=of preprocess] (densenet) {DenseNet121\\+ MC Drop};
+\node[block, below=1.2cm of densenet] (gradcam) {Grad-CAM\\Heatmap};
+\node[decision, left=1.5cm of gradcam] (sel) {$\sigma^2 \leq \tau$?};
+\node[block, below left=0.8cm and 0.5cm of sel, fill=darkgreen!10, draw=darkgreen] (accept) {Accepted\\Prediction};
+\node[block, below right=0.8cm and 0.5cm of sel, fill=drcolor!10, draw=drcolor] (refer) {Refer to\\Expert};
+\node[block, below=1.2cm of check, fill=drcolor!10, draw=drcolor] (reject) {Mismatch\\Error};
+\node[block, left=1.2cm of sel] (report) {PDF\\Report};
+
+% Arrows
+\draw[arrow] (input) -- (valid);
+\draw[arrow] (valid) -- (check);
+\draw[greenarrow] (check) -- node[above, font=\scriptsize] {Yes} (preprocess);
+\draw[redarrow] (check) -- node[right, font=\scriptsize] {No} (reject);
+\draw[arrow] (preprocess) -- (densenet);
+\draw[arrow] (densenet) -- (gradcam);
+\draw[arrow] (gradcam) -- (sel);
+\draw[greenarrow] (sel) -- node[left, font=\scriptsize] {Yes} (accept);
+\draw[redarrow] (sel) -- node[right, font=\scriptsize] {No} (refer);
+\draw[arrow] (sel) -- (report);
+\end{tikzpicture}
+\caption{Overall system architecture of MedScan AI. An uploaded image first passes through the Image-Type Validator. If the modality matches the selected scan type, the image is preprocessed and fed through DenseNet121 with MC Dropout ($T{=}20$ passes). The selective prediction module compares uncertainty $\sigma^2$ against threshold $\tau$ to accept or refer. Grad-CAM provides visual explanations, and a PDF report is generated.}
+\label{fig:system_arch}
+\end{figure*}
+
+\subsection{Image-Type Validation}
+\label{sec:image_validation}
+
+To prevent cross-modality errors (e.g., submitting a chest X-ray to the brain tumor model), we train a lightweight \textbf{GradientBoosting classifier} on 24 hand-crafted features extracted from the input image. These features capture both color and structural properties:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Color features (HSV):} Mean and standard deviation of saturation and brightness channels, mean hue of saturated pixels ($s > 30$).
+    \item \textbf{Intensity ratios:} Fraction of pixels below brightness thresholds 30, 50, 80 (dark regions) and above 200 (bright regions).
+    \item \textbf{Edge analysis:} Canny edge density, and horizontal-to-vertical Sobel edge ratio (discriminates rib structures in X-rays).
+    \item \textbf{Spatial brightness:} Center-to-border brightness ratio (MRI: bright center, dark surround), inner-circle vs.\ outer-ring intensity ratio.
+    \item \textbf{Percentiles:} 5th, 25th, 75th, 95th percentiles of the brightness channel.
+\end{itemize}
+
+The classifier is trained on 1,500 images per class from training data and achieves ${\sim}100\%$ precision and recall across all four modalities (BT, CX, DR, BC) on 7,261 test images.
+
+\subsection{DenseNet121 Backbone}
+\label{sec:densenet}
+
+We employ DenseNet121~\cite{huang2017densely} pretrained on ImageNet as the feature extractor. The architecture consists of 4 dense blocks with dense connections:
+
+\begin{equation}
+\mathbf{x}_\ell = H_\ell([\mathbf{x}_0, \mathbf{x}_1, \ldots, \mathbf{x}_{\ell-1}])
+\label{eq:dense}
+\end{equation}
+
+\noindent where $\mathbf{x}_\ell$ is the output of layer $\ell$, $H_\ell(\cdot)$ is a composite function (BN-ReLU-Conv), and $[\cdot]$ denotes channel-wise concatenation. The final classifier is a fully-connected layer $\text{Linear}(1024 \rightarrow K)$, where $K$ is the number of classes.
+
+All layers are unfrozen for full fine-tuning with data augmentation (horizontal/vertical flips, rotation, color jitter) and ImageNet normalization ($\mu = [0.485, 0.456, 0.406]$, $\sigma = [0.229, 0.224, 0.225]$).
+
+\subsection{MC Dropout Uncertainty Estimation}
+\label{sec:mcdropout}
+
+Following Gal and Ghahramani~\cite{gal2016dropout}, we approximate Bayesian inference by inserting a Dropout layer ($p{=}0.5$) before the classifier and keeping it active during inference. For input $\mathbf{x}$, we perform $T{=}20$ stochastic forward passes:
+
+\begin{equation}
+\hat{p}_t(\mathbf{x}) = \text{Softmax}(f_{\theta_t}(\mathbf{x})), \quad t = 1, \ldots, T
+\label{eq:mc_forward}
+\end{equation}
+
+\noindent where $\theta_t$ denotes the weights after applying dropout mask $t$. The \textbf{mean prediction} and \textbf{predictive uncertainty} are:
+
+\begin{equation}
+\bar{p}(\mathbf{x}) = \frac{1}{T} \sum_{t=1}^{T} \hat{p}_t(\mathbf{x})
+\label{eq:mean_pred}
+\end{equation}
+
+\begin{equation}
+\sigma^2(\mathbf{x}) = \frac{1}{T} \sum_{t=1}^{T} \left\| \hat{p}_t(\mathbf{x}) - \bar{p}(\mathbf{x}) \right\|^2
+\label{eq:uncertainty}
+\end{equation}
+
+The predicted class is $\hat{y} = \arg\max_k \bar{p}_k(\mathbf{x})$, and the confidence is $c = \max_k \bar{p}_k(\mathbf{x})$.
+
+% ===== MC DROPOUT DIAGRAM =====
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.6cm,
+    block/.style={rectangle, draw=teal, fill=teal!8, rounded corners=3pt, minimum height=0.7cm, minimum width=1.6cm, align=center, font=\scriptsize\bfseries, line width=0.6pt},
+    arrow/.style={-{Stealth[length=2mm]}, thick, teal},
+]
+\node[block] (img) {Input $\mathbf{x}$};
+\node[block, below=of img] (d1) {Pass 1: $\hat{p}_1$};
+\node[block, below=0.3cm of d1] (d2) {Pass 2: $\hat{p}_2$};
+\node[below=0.2cm of d2, font=\scriptsize] (dots) {$\vdots$};
+\node[block, below=0.2cm of dots] (dt) {Pass $T$: $\hat{p}_T$};
+\node[block, below=0.8cm of dt, fill=darkgreen!10, draw=darkgreen] (mean) {$\bar{p} = \frac{1}{T}\sum \hat{p}_t$};
+\node[block, right=0.8cm of mean, fill=drcolor!10, draw=drcolor] (var) {$\sigma^2 = \text{Var}(\hat{p}_t)$};
+
+\draw[arrow] (img) -- (d1);
+\draw[arrow] (img.east) -- ++(0.5,0) |- (d2.east);
+\draw[arrow] (img.east) -- ++(0.5,0) |- (dt.east);
+\draw[arrow] (d1.west) -- ++(-0.5,0) |- (mean.west);
+\draw[arrow] (d2.west) -- ++(-0.5,0) |- (mean.west);
+\draw[arrow] (dt) -- (mean);
+\draw[arrow] (mean) -- (var);
+
+% Dropout masks
+\node[right=0.3cm of d1, font=\scriptsize, text=gray] {mask $m_1$};
+\node[right=0.3cm of d2, font=\scriptsize, text=gray] {mask $m_2$};
+\node[right=0.3cm of dt, font=\scriptsize, text=gray] {mask $m_T$};
+\end{tikzpicture}
+\caption{Monte Carlo Dropout inference. The same input undergoes $T{=}20$ forward passes with different random dropout masks, producing a distribution of predictions. The mean gives the final prediction; variance measures uncertainty.}
+\label{fig:mc_dropout}
+\end{figure}
+
+\subsection{Selective Prediction}
+\label{sec:selective}
+
+Given uncertainty $\sigma^2(\mathbf{x})$ and a disease-specific threshold $\tau$, the selective prediction function is:
+
+\begin{equation}
+g(\mathbf{x}) = 
+\begin{cases}
+\hat{y}(\mathbf{x}) & \text{if } \sigma^2(\mathbf{x}) \leq \tau \\
+\text{REFER} & \text{if } \sigma^2(\mathbf{x}) > \tau
+\end{cases}
+\label{eq:selective}
+\end{equation}
+
+The \textbf{coverage} $\phi$ and \textbf{selective accuracy} $A_s$ at threshold $\tau$ are defined as:
+
+\begin{equation}
+\phi(\tau) = \frac{|\{\mathbf{x}_i : \sigma^2(\mathbf{x}_i) \leq \tau\}|}{N}
+\label{eq:coverage}
+\end{equation}
+
+\begin{equation}
+A_s(\tau) = \frac{|\{\mathbf{x}_i : \sigma^2(\mathbf{x}_i) \leq \tau \wedge \hat{y}_i = y_i\}|}{|\{\mathbf{x}_i : \sigma^2(\mathbf{x}_i) \leq \tau\}|}
+\label{eq:sel_acc}
+\end{equation}
+
+The optimal threshold $\tau^*$ is selected to maximize coverage while maintaining $A_s \geq 95\%$.
+
+\subsection{Grad-CAM Visual Explanation}
+\label{sec:gradcam}
+
+Grad-CAM~\cite{selvaraju2017grad} generates a class-discriminative heatmap $L^c$ for class $c$ using the feature maps $A^k$ of the last convolutional layer (denseblock4):
+
+\begin{equation}
+\alpha_k^c = \frac{1}{Z} \sum_i \sum_j \frac{\partial y^c}{\partial A_{ij}^k}
+\label{eq:gradcam_weights}
+\end{equation}
+
+\begin{equation}
+L^c = \text{ReLU}\left(\sum_k \alpha_k^c A^k\right)
+\label{eq:gradcam_map}
+\end{equation}
+
+\noindent where $\alpha_k^c$ represents the importance weight of feature map $k$ for class $c$, computed via global average pooling of the gradients. The ReLU ensures only positive contributions are visualized. The resulting heatmap is resized to the input dimensions and overlaid with a JET colormap ($\alpha{=}0.45$).

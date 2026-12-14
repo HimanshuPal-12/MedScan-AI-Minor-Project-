@@ -1,0 +1,109 @@
+Here is your **complete final process flow (text form)** combining your original pipeline + Option 1 (user selects scan type):
+
+---
+
+## ✅ **Final Process Flow (End-to-End System)**
+
+1. **User Input Stage**
+
+   * User uploads medical image
+   * User selects scan type:
+
+     * Brain MRI
+     * Chest X-ray
+     * Fundus Image
+     * Breast Histopathology
+
+---
+
+2. **Model Selection Stage**
+
+   * System reads selected scan type
+   * Automatically loads corresponding trained model:
+
+     * Brain → Brain Tumor Model (.pth)
+     * X-ray → CheXpert Model
+     * Fundus → APTOS Model
+     * Breast → Breast Cancer Model
+
+---
+
+3. **Preprocessing Stage**
+
+   * Resize image (e.g., 224×224)
+   * Normalize
+   * Convert to tensor
+   * Add batch dimension
+
+---
+
+4. **Feature Extraction & Prediction**
+
+   * Input image passed through CNN (DenseNet121)
+   * Model generates prediction probabilities
+
+---
+
+5. **Uncertainty Estimation (MC Dropout)**
+
+   * Enable dropout during inference
+   * Perform multiple forward passes (T = 20–50)
+   * Compute:
+
+     * Mean prediction
+     * Variance / uncertainty
+
+---
+
+6. **Selective Prediction Mechanism**
+
+   * Calculate confidence score
+   * Compare with threshold
+
+   👉 If confidence ≥ threshold:
+
+   * Accept prediction
+   * Output disease class
+
+   👉 Else:
+
+   * Reject prediction
+   * Refer to medical expert
+
+---
+
+7. **Output Stage**
+
+   * Display:
+
+     * Predicted class (e.g., Tumor / No Tumor)
+     * Confidence score
+     * Uncertainty value
+     * OR “Low confidence – Refer to expert”
+   
+  **USing Method**
+    Ask user to select scan type (1 click only)
+
+    Example UI:
+
+    Select Scan Type:
+                                                [ Brain MRI ]
+                                                [ Chest X-ray ]
+                                                [ Fundus Image ]
+                                                [ Breast Histopathology ]
+
+    Then:
+
+    Load correct model automatically
+    Run prediction
+
+👉 This is realistic + acceptable in research + easy
+
+---
+
+## ⚡ Final one-line summary
+
+👉 **User selects scan type → system loads correct model → runs MC Dropout-based classification → outputs prediction with uncertainty and selective decision.**
+
+---
+

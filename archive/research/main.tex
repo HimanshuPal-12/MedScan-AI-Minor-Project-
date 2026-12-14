@@ -1,0 +1,68 @@
+\documentclass[12pt,a4paper,twocolumn]{article}
+
+% ===== PACKAGES =====
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds,calc,decorations.markings}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{array}
+\usepackage{tabularx}
+
+% ===== COLORS =====
+\definecolor{teal}{RGB}{0,121,107}
+\definecolor{darkgreen}{RGB}{27,94,32}
+\definecolor{btcolor}{RGB}{41,128,185}
+\definecolor{cxcolor}{RGB}{142,68,173}
+\definecolor{drcolor}{RGB}{231,76,60}
+\definecolor{bccolor}{RGB}{39,174,96}
+\definecolor{lightbg}{RGB}{232,245,233}
+
+% ===== TITLE =====
+\title{\textbf{Selective Medical Image Diagnosis Using Uncertainty-Aware Deep Learning for Safer Clinical Decision Support}}
+
+\author{
+Department of Computer Science and Engineering\\
+\textit{Minor Project Report}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ===== ABSTRACT =====
+\begin{abstract}
+Deep Learning models have demonstrated remarkable performance in medical image classification, yet their clinical adoption remains limited due to overconfident predictions on ambiguous or out-of-distribution samples. In this work, we present \textbf{MedScan AI}, a unified diagnostic framework that integrates \textbf{Monte Carlo (MC) Dropout} uncertainty quantification with \textbf{DenseNet121} for selective prediction across four medical imaging domains: Brain Tumor MRI (4-class), Chest X-Ray (binary), Diabetic Retinopathy fundus imaging (binary), and Breast Cancer histopathology (binary). Our system employs a selective prediction strategy where uncertain cases (high predictive variance across $T{=}20$ stochastic forward passes) are automatically flagged for expert referral, while confident predictions are accepted. We further integrate \textbf{Grad-CAM} visual explanations and a trained \textbf{GradientBoosting image-type classifier} (24 structural features, ${\sim}100\%$ accuracy) to prevent cross-modality misuse. Experimental results demonstrate test accuracies of 99.47\% (BT), 82.50\% (CX), 98.00\% (DR), and 88.20\% (BC), with selective prediction achieving up to 100\% accuracy at reduced coverage. The system is deployed as an interactive Streamlit web application with automated PDF diagnostic report generation.
+\end{abstract}
+
+\textbf{Keywords:} Medical Imaging, Deep Learning, Uncertainty Quantification, Monte Carlo Dropout, Selective Prediction, DenseNet121, Grad-CAM, Clinical Decision Support
+
+% ===== SECTIONS =====
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/methodology}
+\input{sections/experiments}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

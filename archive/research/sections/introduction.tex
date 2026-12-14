@@ -1,0 +1,41 @@
+% ===== SECTION 1: INTRODUCTION =====
+\section{Introduction}
+\label{sec:introduction}
+
+Deep Learning (DL) has achieved remarkable performance in medical image analysis, with Convolutional Neural Networks (CNNs) approaching or exceeding human-level accuracy across various diagnostic tasks~\cite{litjens2017survey}. However, the clinical deployment of these models remains limited. A critical barrier is the tendency of neural networks to produce overconfident predictions, even on ambiguous, noisy, or out-of-distribution inputs~\cite{guo2017calibration}. In safety-critical medical applications, such misplaced confidence can lead to silent diagnostic errors with direct consequences for patient care.
+
+\textbf{Uncertainty Quantification (UQ)} has emerged as a principled approach to address this challenge. By estimating the confidence of model predictions, UQ enables a \textit{selective prediction} paradigm: the system accepts predictions only when sufficiently confident, and defers uncertain cases to human experts for review~\cite{abdar2021review}. This human-in-the-loop strategy is particularly aligned with clinical workflows, where automated tools augment rather than replace physician decision-making.
+
+In this work, we present \textbf{MedScan AI}, a comprehensive medical image diagnostic system that combines:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{DenseNet121}~\cite{huang2017densely} as the backbone classifier for four distinct medical imaging modalities.
+    \item \textbf{Monte Carlo (MC) Dropout}~\cite{gal2016dropout} for epistemic uncertainty estimation through $T{=}20$ stochastic forward passes.
+    \item \textbf{Selective Prediction} to automatically triage predictions into accepted (confident) and referred (uncertain) categories.
+    \item \textbf{Grad-CAM}~\cite{selvaraju2017grad} for visual explainability, highlighting diagnostically relevant image regions.
+    \item A \textbf{trained image-type classifier} using 24 structural and color features to prevent cross-modality input errors.
+    \item An interactive \textbf{web application} with automated PDF diagnostic report generation.
+\end{enumerate}
+
+\subsection{Clinical Motivation}
+
+The four diseases targeted by our system represent diverse imaging modalities and clinical challenges:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Brain Tumor (BT):} 4-class classification of glioma, meningioma, pituitary tumor, and no tumor from MRI scans.
+    \item \textbf{Chest X-Ray (CX):} Binary classification of normal vs.\ abnormal findings from CheXpert radiographs.
+    \item \textbf{Diabetic Retinopathy (DR):} Binary screening for presence or absence of retinopathy from fundus photographs.
+    \item \textbf{Breast Cancer (BC):} Binary detection of Invasive Ductal Carcinoma (IDC) from histopathology slides.
+\end{itemize}
+
+Each domain presents unique challenges in terms of image characteristics, class distribution, and the clinical threshold for acceptable error rates, making selective prediction essential.
+
+\subsection{Contributions}
+
+The key contributions of this work are:
+\begin{enumerate}[leftmargin=*]
+    \item A unified, multi-disease diagnostic framework with MC Dropout uncertainty quantification achieving up to 100\% selective accuracy.
+    \item An intelligent image-type validation system using a trained GradientBoosting classifier with ${\sim}100\%$ cross-modality detection accuracy.
+    \item Integration of Grad-CAM visual explanations with uncertainty-aware selective prediction for clinically interpretable outputs.
+    \item A deployable web application with automated PDF diagnostic reporting for clinical use.
+\end{enumerate}

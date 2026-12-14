@@ -1,0 +1,106 @@
+% ===== SECTION 4: EXPERIMENTS =====
+\section{Experimental Setup}
+\label{sec:experiments}
+
+\subsection{Datasets}
+
+Table~\ref{tab:datasets} summarizes the four datasets used in this study. All images are resized to $224 \times 224$ pixels and converted to RGB.
+
+\begin{table}[t]
+\centering
+\caption{Dataset summary across the four diagnostic tasks.}
+\label{tab:datasets}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Property} & \textbf{BT} & \textbf{CX} & \textbf{DR} & \textbf{BC} \\
+\midrule
+Source & Kaggle & CheXpert & APTOS 2019 & IDC \\
+Modality & MRI & X-Ray & Fundus & Histopath \\
+Classes & 4 & 2 & 2 & 2 \\
+Train & 4,857 & 10,000 & 2,563 & 10,000 \\
+Validation & 855 & 2,800 & 549 & 3,000 \\
+Test & 1,311 & 2,400 & 550 & 3,000 \\
+\textbf{Total} & \textbf{7,023} & \textbf{15,200} & \textbf{3,662} & \textbf{16,000} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Brain Tumor (BT):} The Brain Tumor MRI dataset from Kaggle contains 7,023 T1-weighted contrast-enhanced MRI scans across four classes: glioma (1,621), meningioma (1,645), pituitary (1,757), and no tumor (2,000). We use an 85/15 train/validation split from the training folder, with the testing folder (1,311 images) held out.
+
+\textbf{Chest X-Ray (CX):} The CheXpert dataset~\cite{irvin2019chexpert} originally contains four classes with severe imbalance. We convert to binary classification (Normal vs.\ Abnormal) and balance via undersampling to 5,000 images per class for training.
+
+\textbf{Diabetic Retinopathy (DR):} The APTOS 2019 Blindness Detection dataset contains 3,662 fundus photographs with five severity grades (0--4). We convert to binary classification: Grade 0 $\rightarrow$ No DR, Grades 1--4 $\rightarrow$ DR Present.
+
+\textbf{Breast Cancer (BC):} The IDC Breast Histopathology dataset contains ${\sim}$194K $50\times50$ patches. The original class imbalance (139K Non-IDC vs.\ 55K IDC) is addressed by undersampling to 5,000 per class for training.
+
+\subsection{Training Configuration}
+
+All models share a common training protocol:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Architecture:} DenseNet121 pretrained on ImageNet
+    \item \textbf{Optimizer:} Adam ($\text{lr} = 10^{-4}$)
+    \item \textbf{Scheduler:} ReduceLROnPlateau (factor$=$0.5, patience$=$3)
+    \item \textbf{Loss:} Weighted CrossEntropyLoss
+    \item \textbf{Epochs:} 25 with early stopping on validation accuracy
+    \item \textbf{Augmentation:} RandomHorizontalFlip, RandomVerticalFlip, RandomRotation($15^{\circ}$), ColorJitter
+    \item \textbf{Hardware:} NVIDIA GeForce RTX 4050 Laptop GPU (6GB VRAM)
+\end{itemize}
+
+\subsection{MC Dropout Configuration}
+
+For uncertainty estimation, a Dropout($p{=}0.5$) layer is inserted before the final classifier. During inference, BatchNorm layers remain in evaluation mode (using running statistics), while only Dropout layers are set to training mode. Each test image undergoes $T{=}20$ forward passes. The weight remapping strategy maps trained weights from the standard DenseNet121 format to the MC wrapper:
+
+\begin{equation}
+\texttt{classifier.weight} \rightarrow \texttt{base.classifier.1.weight}
+\label{eq:remap}
+\end{equation}
+
+% ===== SELECTIVE PREDICTION DIAGRAM =====
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.5cm,
+    scale=0.85, transform shape
+]
+\begin{axis}[
+    xlabel={Coverage (\%)},
+    ylabel={Selective Accuracy (\%)},
+    xmin=0, xmax=105,
+    ymin=78, ymax=101,
+    legend pos=south west,
+    legend style={font=\scriptsize},
+    grid=major,
+    grid style={gray!30},
+    width=\columnwidth,
+    height=5.5cm,
+    every axis plot/.append style={thick},
+]
+% BT
+\addplot[color=btcolor, mark=square*, mark size=1.5pt] coordinates {
+    (70,100) (80,100) (90,100) (97.41,99.84) (99.16,99.69) (100,99.47)
+};
+% DR
+\addplot[color=drcolor, mark=triangle*, mark size=1.5pt] coordinates {
+    (70,100) (80,100) (90,99.80) (96.91,98.87) (99.09,98.72) (100,98.00)
+};
+% BC
+\addplot[color=bccolor, mark=diamond*, mark size=1.5pt] coordinates {
+    (10,100) (20,99.67) (30,99.22) (50,97.80) (73.37,95.18) (80,93.67) (100,88.20)
+};
+% CX
+\addplot[color=cxcolor, mark=o, mark size=1.5pt] coordinates {
+    (10,94.17) (20,93.96) (30,93.61) (50,92.25) (70,90.36) (80,88.54) (100,82.50)
+};
+% 95% line
+\addplot[dashed, gray, thin] coordinates {(0,95) (105,95)};
+\node[font=\scriptsize, gray] at (axis cs:85,96) {95\% target};
+
+\legend{BT (4-class), DR (binary), BC (binary), CX (binary)}
+\end{axis}
+\end{tikzpicture}
+\caption{Coverage vs.\ Selective Accuracy curves for all four diseases. The dashed line indicates the 95\% clinical accuracy target. BT and DR exceed 95\% at full coverage; BC reaches 95\% at 73\% coverage; CX approaches 95\% at 10\% coverage.}
+\label{fig:coverage_accuracy}
+\end{figure}
